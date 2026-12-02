@@ -5,16 +5,16 @@ import { Link } from "react-router-dom";
 import Container from "../components/Container";
 import PageHeader from "../components/PageHeader";
 import { useLanguage } from "../context/LanguageContext";
-import usePageTitle from "../hooks/usePageTitle";
+import useSeo from "../hooks/useSeo";
 import { motion } from "framer-motion";
 
 export default function News() {
   const [articles, setArticles] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const { t, lang } = useLanguage();
+  const { t, lang, localePath } = useLanguage();
   const content = t.newsPage;
-  usePageTitle(content.title);
+  useSeo(t.seo.news);
 
   useEffect(() => {
     let ignore = false;
@@ -81,7 +81,7 @@ export default function News() {
                 viewport={{ once: true }}
                 transition={{ delay: (i % 3) * 0.08, duration: 0.45 }}
               >
-                <Link to={`/news/${a.slug}`} className="group block">
+                <Link to={localePath(`/news/${a.slug}`)} className="group block">
                   <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-mint-100 shadow-soft">
                     {a.cover_image ? (
                       <img

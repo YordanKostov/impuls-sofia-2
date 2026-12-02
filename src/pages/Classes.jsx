@@ -3,12 +3,12 @@ import Container from "../components/Container";
 import PageHeader from "../components/PageHeader";
 import { motion } from "framer-motion";
 import { useLanguage } from "../context/LanguageContext";
-import usePageTitle from "../hooks/usePageTitle";
+import useSeo from "../hooks/useSeo";
 
 export default function Classes() {
-  const { t } = useLanguage();
+  const { t, localePath } = useLanguage();
   const content = t.classesPage;
-  usePageTitle(content.title);
+  useSeo(t.seo.classes);
 
   return (
     <section className="py-12 md:py-20">
@@ -88,7 +88,7 @@ export default function Classes() {
                 </div>
 
                 <Link
-                  to="/contact"
+                  to={localePath("/contact")}
                   className={`mt-8 w-full ${featured ? "btn-light" : "btn-primary"}`}
                 >
                   {content.labels.btn}

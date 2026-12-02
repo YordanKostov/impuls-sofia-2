@@ -1,3 +1,17 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "trailingSlash": false,
+  "rewrites": [
+    { "source": "/en", "destination": "/en/index.html" },
+    { "source": "/about", "destination": "/about.html" },
+    { "source": "/en/about", "destination": "/en/about.html" },
+    { "source": "/classes", "destination": "/classes.html" },
+    { "source": "/en/classes", "destination": "/en/classes.html" },
+    { "source": "/gallery", "destination": "/gallery.html" },
+    { "source": "/en/gallery", "destination": "/en/gallery.html" },
+    { "source": "/news", "destination": "/news.html" },
+    { "source": "/en/news", "destination": "/en/news.html" },
+    { "source": "/contact", "destination": "/contact.html" },
+    { "source": "/en/contact", "destination": "/en/contact.html" },
+    { "source": "/(.*)", "destination": "/spa.html" }
+  ]
 }

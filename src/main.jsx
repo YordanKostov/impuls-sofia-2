@@ -1,13 +1,22 @@
 import { StrictMode } from "react";
-import ReactDOM from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
 import App from "./App.jsx";
 import "./index.css";
-import { LanguageProvider } from "./context/LanguageContext.jsx";
 
-ReactDOM.createRoot(document.getElementById("root")).render(
+const container = document.getElementById("root");
+const app = (
   <StrictMode>
-    <LanguageProvider>
+    <BrowserRouter>
       <App />
-    </LanguageProvider>
+    </BrowserRouter>
   </StrictMode>
 );
+
+// Prerendered pages arrive with their HTML already in place and are hydrated;
+// the rest (articles, dev server) start from an empty root
+if (container.firstElementChild) {
+  hydrateRoot(container, app);
+} else {
+  createRoot(container).render(app);
+}

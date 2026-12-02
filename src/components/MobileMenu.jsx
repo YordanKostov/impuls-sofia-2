@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import LanguageSwitch from "./LanguageSwitch.jsx";
+import { useLanguage } from "../context/LanguageContext";
 
 export default function MobileMenu({ nav, t }) {
   const [isOpen, setIsOpen] = useState(false);
   const { pathname } = useLocation();
+  const { localePath } = useLanguage();
 
   // Close on navigation
   useEffect(() => {
@@ -59,7 +61,7 @@ export default function MobileMenu({ nav, t }) {
             {nav.map((n) => (
               <NavLink
                 key={n.to}
-                to={n.to}
+                to={localePath(n.to)}
                 end={n.to === "/"}
                 className={({ isActive }) =>
                   `rounded-2xl px-4 py-2.5 font-display text-2xl font-semibold transition-colors ${
@@ -73,7 +75,7 @@ export default function MobileMenu({ nav, t }) {
 
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-ink/10 pt-4">
               <LanguageSwitch size="lg" />
-              <Link to="/contact" className="btn-primary flex-1 px-5 py-2.5 text-sm">
+              <Link to={localePath("/contact")} className="btn-primary flex-1 px-5 py-2.5 text-sm">
                 {t.navbar.bookBtn}
               </Link>
             </div>

@@ -3,7 +3,8 @@ import Container from "../components/Container";
 import PageHeader from "../components/PageHeader";
 import { useForm } from "react-hook-form";
 import { useLanguage } from "../context/LanguageContext";
-import usePageTitle from "../hooks/usePageTitle";
+import useSeo from "../hooks/useSeo";
+import { clubJsonLd } from "../lib/seo";
 import { SITE, telHref } from "../lib/site";
 import { motion } from "framer-motion";
 
@@ -40,12 +41,12 @@ export default function Contact() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formStatus, setFormStatus] = useState(null);
 
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const content = t.contactPage;
   const form = content.form;
   // Shortcut to validation messages
   const errorMsg = form.validation;
-  usePageTitle(content.title);
+  useSeo({ ...t.seo.contact, jsonLd: clubJsonLd(t, lang) });
 
   const fieldProps = (name) => ({
     id: name,

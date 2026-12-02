@@ -3,7 +3,7 @@ import Container from "../components/Container";
 import { useLanguage } from "../context/LanguageContext";
 import { motion } from "framer-motion";
 import ImageCarousel from "../components/ImageCarousel";
-import usePageTitle from "../hooks/usePageTitle";
+import useSeo from "../hooks/useSeo";
 import { supabase } from "../lib/supabase";
 import { CAMPS_ALBUM_ID } from "../lib/site";
 
@@ -12,7 +12,7 @@ const studioPhotos = ["/studio/studio.webp", "/studio/studio1.webp"];
 export default function About() {
   const { t } = useLanguage();
   const content = t.about;
-  usePageTitle(content.title);
+  useSeo(t.seo.about);
 
   // Photos of the camps album, last photo first; studio photos as a fallback
   const [photos, setPhotos] = useState([]);

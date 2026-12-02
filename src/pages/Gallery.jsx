@@ -5,7 +5,7 @@ import { localized } from "../lib/localize";
 import Container from "../components/Container";
 import PageHeader from "../components/PageHeader";
 import { useLanguage } from "../context/LanguageContext";
-import usePageTitle from "../hooks/usePageTitle";
+import useSeo from "../hooks/useSeo";
 
 function Chevron({ direction }) {
   return (
@@ -38,7 +38,7 @@ export default function Gallery() {
 
   const { t, lang } = useLanguage();
   const content = t.galleryPage;
-  usePageTitle(content.title);
+  useSeo(t.seo.gallery);
 
   // 1. FETCH ALBUMS (The Covers)
   useEffect(() => {

@@ -6,7 +6,7 @@ import logo from "../assets/logo.png";
 import { useLanguage } from "../context/LanguageContext";
 
 export default function Navbar() {
-  const { t } = useLanguage();
+  const { t, localePath } = useLanguage();
   const nav = t.navbar.links;
 
   return (
@@ -14,7 +14,7 @@ export default function Navbar() {
       <Container>
         <nav className="relative flex h-20 items-center justify-between">
           {/* Logo Section */}
-          <Link to="/" className="group flex items-center gap-3">
+          <Link to={localePath("/")} className="group flex items-center gap-3">
             <img
               src={logo}
               alt=""
@@ -37,7 +37,7 @@ export default function Navbar() {
             {nav.map((n) => (
               <NavLink
                 key={n.to}
-                to={n.to}
+                to={localePath(n.to)}
                 end={n.to === "/"}
                 className={({ isActive }) =>
                   `relative whitespace-nowrap py-2 text-[0.95rem] font-semibold transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-left after:rounded-full after:bg-mint-600 after:transition-transform after:duration-300 ${
@@ -53,7 +53,7 @@ export default function Navbar() {
 
             <LanguageSwitch />
 
-            <Link to="/contact" className="btn-primary whitespace-nowrap px-6 py-2.5 text-sm">
+            <Link to={localePath("/contact")} className="btn-primary whitespace-nowrap px-6 py-2.5 text-sm">
               {t.navbar.bookBtn}
             </Link>
           </div>

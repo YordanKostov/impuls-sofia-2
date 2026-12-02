@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 
 // The two dance groups; clicking a dance expands its description (one at a time).
+// Closed descriptions stay in the page (collapsed to zero height) rather than
+// being removed, so search engines can read them.
 export default function DanceList({ groups }) {
   const [openKey, setOpenKey] = useState(null);
 
@@ -58,22 +60,18 @@ export default function DanceList({ groups }) {
                     </span>
                   </button>
 
-                  <AnimatePresence initial={false}>
-                    {isOpen && (
-                      <motion.div
-                        id={panelId}
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.35, ease: [0.4, 0, 0.2, 1] }}
-                        className="overflow-hidden"
-                      >
-                        <p className="max-w-prose pb-6 pr-12 leading-relaxed text-ink-100/80">
-                          {dance.desc}
-                        </p>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                  <motion.div
+                    id={panelId}
+                    initial={false}
+                    animate={isOpen ? { height: "auto", opacity: 1 } : { height: 0, opacity: 0 }}
+                    transition={{ duration: 0.35, ease: [0.4, 0, 0.2, 1] }}
+                    aria-hidden={!isOpen}
+                    className="overflow-hidden"
+                  >
+                    <p className="max-w-prose pb-6 pr-12 leading-relaxed text-ink-100/80">
+                      {dance.desc}
+                    </p>
+                  </motion.div>
                 </motion.li>
               );
             })}

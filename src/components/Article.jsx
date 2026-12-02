@@ -5,12 +5,20 @@ import { localized } from "../lib/localize";
 import Container from "../components/Container";
 import ImageCarousel from "../components/ImageCarousel";
 import { useLanguage } from "../context/LanguageContext";
-import usePageTitle from "../hooks/usePageTitle";
+import useSeo from "../hooks/useSeo";
 import { motion } from "framer-motion";
 
+// Search-result snippet: the excerpt, or the start of the text (~160 chars)
+function summary(text = "") {
+  const flat = text.replace(/\s+/g, " ").trim();
+  if (flat.length <= 160) return flat;
+  return `${flat.slice(0, 157).replace(/\s+\S*$/, "")}…`;
+}
+
 function BackLink({ label }) {
+  const { localePath } = useLanguage();
   return (
-    <Link to="/news" className="link-arrow mb-10">
+    <Link to={localePath("/news")} className="link-arrow mb-10">
       <span aria-hidden="true">←</span> {label}
     </Link>
   );
@@ -23,7 +31,22 @@ export default function Article() {
   const { t, lang } = useLanguage();
   const content = t.newsPage;
 
-  usePageTitle(localized(article, "title", lang) || content.title);
+  // An article without an English version shows the Bulgarian text on its
+  // /en URL, so that URL points search engines to the Bulgarian original
+  const title = localized(article, "title", lang);
+  useSeo(
+    article
+      ? {
+          title: `${title} | ${t.seo.brand}`,
+          description: summary(
+            localized(article, "excerpt", lang) || localized(article, "content", lang) || ""
+          ),
+          image: article.cover_image || undefined,
+          type: "article",
+          langs: article.title_en ? ["bg", "en"] : ["bg"],
+        }
+      : { title: `${content.title} | ${t.seo.brand}`, noindex: !loading }
+  );
 
   useEffect(() => {
     let ignore = false;

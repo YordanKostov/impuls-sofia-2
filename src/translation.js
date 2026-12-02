@@ -1,5 +1,48 @@
 export const CONTENT = {
   bg: {
+    // Search results: <title> and meta description of every page
+    seo: {
+      brand: "Импулс София",
+      home: {
+        title: "Спортни танци в София – латино и стандартни танци | Импулс София",
+        description:
+          "Клуб по спортни танци „Импулс – София“ в ж.к. Младост. Латиноамерикански и стандартни (бални) танци за деца – групи за начинаещи, напреднали и състезатели. Първият урок е безплатен.",
+      },
+      about: {
+        title: "За нас – клуб по спортни танци „Импулс – София“",
+        description:
+          "Клуб по спортни танци „Импулс – София“ е основан през 2017 г. Над 50 активни състезатели и множество републикански титли в латиноамерикански и стандартни танци.",
+      },
+      classes: {
+        title: "Групи и график – спортни танци за деца в София | Импулс София",
+        description:
+          "Групи по спортни танци за деца в София – начинаещи, напреднали и състезатели. Вижте графика на тренировките по латиноамерикански и стандартни танци в ж.к. Младост 2.",
+      },
+      gallery: {
+        title: "Галерия – тренировки, състезания и лагери | Импулс София",
+        description:
+          "Снимки от тренировки, състезания, лагери и концерти на клуб по спортни танци „Импулс – София“.",
+      },
+      news: {
+        title: "Новини – състезания и събития | Импулс София",
+        description:
+          "Новини, резултати от състезания по спортни танци и събития на клуб „Импулс – София“.",
+      },
+      contact: {
+        title: "Контакти – запишете се за безплатен урок | Импулс София",
+        description:
+          "Свържете се с клуб по спортни танци „Импулс – София“: тел. +359 893 425 838, ж.к. Младост 2, ул. „Св. Киприян“ 236, София. Първият урок е безплатен.",
+      },
+      notFound: { title: "Страницата не е намерена | Импулс София" },
+      // Structured data for Google (name, address)
+      club: {
+        name: "Клуб по спортни танци „Импулс – София“",
+        description:
+          "Клуб по спортни танци в София – латиноамерикански и стандартни танци за деца и младежи. Групи за начинаещи, напреднали и състезатели.",
+        streetAddress: "ж.к. Младост 2, ул. „Св. Киприян“ 236",
+        locality: "София",
+      },
+    },
     hero: {
       eyebrow: "Клуб по спортни танци · София",
       title: "Клуб по спортни танци",
@@ -302,6 +345,47 @@ export const CONTENT = {
     },
   },
   en: {
+    seo: {
+      brand: "Impuls Sofia",
+      home: {
+        title: "Dancesport Club in Sofia – Latin & Ballroom Dance | Impuls Sofia",
+        description:
+          "Impuls Sofia is a dancesport (sports dance) club in Mladost, Sofia. Latin American and Standard ballroom dance classes for children – beginners, advanced and competitive groups. First class free.",
+      },
+      about: {
+        title: "About Us – Dancesport Club Impuls Sofia",
+        description:
+          "Founded in 2017, dancesport club Impuls Sofia has over 50 active competitors and many national titles in Latin American and Standard dance.",
+      },
+      classes: {
+        title: "Classes & Schedule – Kids' Dancesport in Sofia | Impuls Sofia",
+        description:
+          "Dancesport classes for children in Sofia – beginners, advanced and competitive groups in Latin and Standard dance. See the weekly schedule in Mladost 2.",
+      },
+      gallery: {
+        title: "Gallery – Training, Competitions & Camps | Impuls Sofia",
+        description:
+          "Photos from the training sessions, competitions, camps and concerts of dancesport club Impuls Sofia.",
+      },
+      news: {
+        title: "News – Competitions & Events | Impuls Sofia",
+        description:
+          "News, dancesport competition results and events from dancesport club Impuls Sofia.",
+      },
+      contact: {
+        title: "Contact – Book a Free Trial Class | Impuls Sofia",
+        description:
+          "Get in touch with dancesport club Impuls Sofia: +359 893 425 838, Mladost 2, 236 Sv. Kipriyan St, Sofia. Your first class is free.",
+      },
+      notFound: { title: "Page not found | Impuls Sofia" },
+      club: {
+        name: "Impuls Sofia Dancesport Club",
+        description:
+          "Dancesport club in Sofia – Latin American and Standard ballroom dance for children and young people. Groups for beginners, advanced dancers and competitors.",
+        streetAddress: "Mladost 2, 236 Sv. Kipriyan St",
+        locality: "Sofia",
+      },
+    },
     hero: {
       eyebrow: "Dancesport club · Sofia",
       title: "Dancesport club",

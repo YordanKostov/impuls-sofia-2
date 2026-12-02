@@ -8,7 +8,8 @@ import { CAMPS_ALBUM_ID } from "../lib/site";
 import HeroSlideshow from "../components/HeroSlideshow";
 import DanceList from "../components/DanceList";
 import { useLanguage } from "../context/LanguageContext";
-import usePageTitle from "../hooks/usePageTitle";
+import useSeo from "../hooks/useSeo";
+import { clubJsonLd, websiteJsonLd } from "../lib/seo";
 
 const STUDIO_PHOTOS = ["/studio/studio.webp", "/studio/studio1.webp"];
 
@@ -32,8 +33,11 @@ export default function Home() {
   // undefined while loading, then the camps album cover (or the studio photo)
   const [splitImage, setSplitImage] = useState();
 
-  const { t, lang } = useLanguage();
-  usePageTitle(t.hero.eyebrow);
+  const { t, lang, localePath } = useLanguage();
+  useSeo({
+    ...t.seo.home,
+    jsonLd: [websiteJsonLd(lang), clubJsonLd(t, lang)],
+  });
 
   useEffect(() => {
     let ignore = false;
@@ -88,8 +92,14 @@ export default function Home() {
               animate={{ y: 0, opacity: 1 }}
               transition={{ duration: 0.8 }}
             >
-              <div className="eyebrow mb-5">{t.hero.title}</div>
+              {/* The eyebrow is part of the heading so the h1 reads
+                  "Клуб по спортни танци IMPULS – SOFIA". Its wrapper has the
+                  body text metrics, so it sits exactly where it did as a
+                  separate line above the h1. */}
               <h1 className="text-[3.4rem] font-semibold uppercase leading-[0.9] tracking-[-0.02em] text-ink sm:text-7xl xl:text-8xl">
+                <span className="block text-[1.0625rem] font-normal normal-case leading-normal tracking-normal">
+                  <span className="eyebrow mb-5">{t.hero.title}</span>
+                </span>{" "}
                 {brandFirst}
                 {brandRest && (
                   <span className="block text-ink-700">
@@ -104,17 +114,17 @@ export default function Home() {
               </p>
 
               <div className="mt-8 flex flex-wrap gap-3">
-                <Link to="/classes" className="btn-primary">
+                <Link to={localePath("/classes")} className="btn-primary">
                   {t.hero.btnPrimary}
                   <span aria-hidden="true">→</span>
                 </Link>
-                <Link to="/gallery" className="btn-outline">
+                <Link to={localePath("/gallery")} className="btn-outline">
                   {t.hero.btnSecondary}
                 </Link>
               </div>
 
               <Link
-                to="/contact"
+                to={localePath("/contact")}
                 className="mt-7 inline-flex items-center gap-3 rounded-full border border-mint-200 bg-mint-50/80 py-2 pl-3 pr-5 text-sm font-semibold text-ink transition-colors hover:bg-mint-100"
               >
                 <span className="relative flex h-2.5 w-2.5">
@@ -187,7 +197,7 @@ export default function Home() {
         <Container>
           <div className="flex items-end justify-between gap-6">
             <SectionHeading>{t.gallery.title}</SectionHeading>
-            <Link to="/gallery" className="link-arrow shrink-0 pb-2">
+            <Link to={localePath("/gallery")} className="link-arrow shrink-0 pb-2">
               {t.gallery.seeAll} <span aria-hidden="true">→</span>
             </Link>
           </div>
@@ -206,7 +216,7 @@ export default function Home() {
                 className="md:even:mt-10"
               >
                 <Link
-                  to="/gallery"
+                  to={localePath("/gallery")}
                   className="group relative block aspect-[3/4] overflow-hidden rounded-2xl bg-ink-100 shadow-soft"
                 >
                   <img
@@ -263,7 +273,7 @@ export default function Home() {
                     {t.splitSection.imageTag}
                   </p>
                 </div>
-                <Link to="/contact" className="btn-light shrink-0 px-5 py-2.5 text-sm">
+                <Link to={localePath("/contact")} className="btn-light shrink-0 px-5 py-2.5 text-sm">
                   {t.classesPage.labels.btn}
                   <span aria-hidden="true">→</span>
                 </Link>
@@ -371,7 +381,7 @@ export default function Home() {
               <p className="mx-auto mb-9 mt-6 max-w-xl text-lg text-ink-100/80">
                 {t.cta.desc}
               </p>
-              <Link to="/contact" className="btn-light px-9 py-4 text-base">
+              <Link to={localePath("/contact")} className="btn-light px-9 py-4 text-base">
                 {t.cta.btn}
               </Link>
             </div>

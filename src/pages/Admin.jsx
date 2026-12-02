@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import Container from "../components/Container";
 import PageHeader from "../components/PageHeader";
-import usePageTitle from "../hooks/usePageTitle";
+import useSeo from "../hooks/useSeo";
 
 // Internal page for the club, so it is Bulgarian only.
 // Needs supabase/admin-setup.sql to have been run once.
@@ -576,16 +576,8 @@ function ImportForm() {
 
 export default function Admin() {
   const [session, setSession] = useState(undefined); // undefined = still checking
-  usePageTitle("Админ");
-
-  // Keep the page out of search results
-  useEffect(() => {
-    const meta = document.createElement("meta");
-    meta.name = "robots";
-    meta.content = "noindex";
-    document.head.appendChild(meta);
-    return () => meta.remove();
-  }, []);
+  // Kept out of search results
+  useSeo({ title: "Админ | Импулс София", noindex: true });
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));

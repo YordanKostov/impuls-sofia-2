@@ -2,12 +2,12 @@ import { Link } from "react-router-dom";
 import Container from "../components/Container";
 import { motion } from "framer-motion";
 import { useLanguage } from "../context/LanguageContext";
-import usePageTitle from "../hooks/usePageTitle";
+import useSeo from "../hooks/useSeo";
 
 export default function NotFound() {
-  const { t } = useLanguage();
+  const { t, localePath } = useLanguage();
   const content = t.notFoundPage;
-  usePageTitle(content.title);
+  useSeo({ ...t.seo.notFound, noindex: true });
 
   return (
     <section className="flex min-h-[70vh] items-center justify-center py-20">
@@ -26,7 +26,7 @@ export default function NotFound() {
           </div>
           <h1 className="display -mt-6 text-4xl md:text-5xl">{content.title}</h1>
           <p className="mt-4 text-lg text-ink-500">{content.desc}</p>
-          <Link to="/" className="btn-primary mt-8">
+          <Link to={localePath("/")} className="btn-primary mt-8">
             {content.btn}
           </Link>
         </motion.div>

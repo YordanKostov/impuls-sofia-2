@@ -24,8 +24,14 @@ function SocialLink({ href, label, children }) {
 }
 
 export default function Footer() {
-  const { t } = useLanguage();
+  const { t, localePath } = useLanguage();
   const footer = t.footer;
+  const studioLinks = [
+    ["/about", footer.col1_links.story],
+    ["/classes", footer.col1_links.classes],
+    ["/gallery", footer.col1_links.gallery],
+    ["/news", footer.col1_links.news],
+  ];
 
   return (
     <footer className="mt-24 bg-ink-950 text-white">
@@ -33,7 +39,7 @@ export default function Footer() {
         <div className="grid grid-cols-2 gap-x-8 gap-y-12 py-16 md:grid-cols-12">
           {/* Column 1: Brand */}
           <div className="col-span-2 md:col-span-5">
-            <Link to="/" className="mb-5 flex items-center gap-3">
+            <Link to={localePath("/")} className="mb-5 flex items-center gap-3">
               <img
                 src={logo}
                 alt=""
@@ -62,26 +68,13 @@ export default function Footer() {
               {footer.col1}
             </h3>
             <ul className="space-y-2.5">
-              <li>
-                <Link to="/about" className={linkClass}>
-                  {footer.col1_links.story}
-                </Link>
-              </li>
-              <li>
-                <Link to="/classes" className={linkClass}>
-                  {footer.col1_links.classes}
-                </Link>
-              </li>
-              <li>
-                <Link to="/gallery" className={linkClass}>
-                  {footer.col1_links.gallery}
-                </Link>
-              </li>
-              <li>
-                <Link to="/news" className={linkClass}>
-                  {footer.col1_links.news}
-                </Link>
-              </li>
+              {studioLinks.map(([path, label]) => (
+                <li key={path}>
+                  <Link to={localePath(path)} className={linkClass}>
+                    {label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -108,7 +101,8 @@ export default function Footer() {
 
         {/* Bottom Bar */}
         <div className="flex flex-col items-center justify-between gap-2 border-t border-white/10 py-6 text-sm text-ink-100/50 md:flex-row">
-          <div>
+          {/* The prerendered year can be older than the visitor's clock */}
+          <div suppressHydrationWarning>
             © {new Date().getFullYear()} Impuls Sofia. {footer.rights}
           </div>
           <div>{footer.madeWith}</div>
