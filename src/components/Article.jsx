@@ -115,7 +115,13 @@ export default function Article() {
   const albumImages = [...(article.albums?.gallery_images || [])]
     .sort((a, b) => a.order_index - b.order_index)
     .map((img) => img.image_url);
-  const allImages = [...new Set([article.cover_image, ...albumImages].filter(Boolean))];
+  // The cover keeps the crop chosen for it in the admin
+  const allImages = [...new Set([article.cover_image, ...albumImages].filter(Boolean))].map(
+    (src) => ({
+      image_url: src,
+      position: src === article.cover_image ? article.cover_position : undefined,
+    })
+  );
 
   const dateStr = new Date(article.published_at).toLocaleDateString(
     lang === "bg" ? "bg-BG" : "en-US",

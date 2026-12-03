@@ -5,7 +5,7 @@ import Container from "../components/Container";
 import PageHeader from "../components/PageHeader";
 import CoverCropper from "../components/CoverCropper";
 import useSeo from "../hooks/useSeo";
-import { CENTER, toObjectPosition } from "../lib/coverPosition";
+import { CENTER, coverStyle, toObjectPosition } from "../lib/coverPosition";
 
 // Internal page for the club, so it is Bulgarian only.
 // Needs supabase/admin-setup.sql to have been run once.
@@ -106,13 +106,83 @@ function explainError(error) {
     return "Липсва колоната facebook_url. Пуснете supabase/admin-setup.sql в Supabase.";
   }
   if (/cover_position/i.test(msg)) {
-    return "Липсва колоната cover_position. Пуснете supabase/album-cover-position.sql в Supabase.";
+    return "Липсва колоната cover_position. Пуснете supabase/album-cover-position.sql и supabase/news-cover-and-delete.sql в Supabase.";
   }
   if (/(title|excerpt|content)_en/i.test(msg)) {
     return "Липсват колоните за английския текст. Пуснете supabase/articles-english.sql и supabase/albums-english.sql в Supabase.";
   }
   return msg;
 }
+
+const NO_DELETE_RIGHTS =
+  "Нямате права за изтриване. Пуснете supabase/news-cover-and-delete.sql в Supabase.";
+
+// Storage path of a photo this page uploaded (the "news" bucket); null for
+// photos kept elsewhere (older albums), which are never deleted from here
+function newsPath(url) {
+  const marker = `/storage/v1/object/public/${BUCKET}/`;
+  const at = url ? url.indexOf(marker) : -1;
+  return at >= 0 ? decodeURIComponent(url.slice(at + marker.length)) : null;
+}
+
+// Deletes an article, its Gallery album (unless another article uses it too)
+// and the photos this page uploaded for them. Supabase deletes nothing,
+// without an error, when the rights are missing, so every step checks.
+// Returns a warning if only the photo files couldn't be removed.
+async function deleteArticle(article) {
+  let album = null;
+  let images = [];
+  if (article.album_id) {
+    const [others, albumRow, imageRows] = await Promise.all([
+      supabase.from("articles").select("id").eq("album_id", article.album_id).neq("id", article.id),
+      supabase.from("albums").select("id, cover_url").eq("id", article.album_id).maybeSingle(),
+      supabase.from("gallery_images").select("image_url").eq("album_id", article.album_id),
+    ]);
+    const failed = others.error || albumRow.error || imageRows.error;
+    if (failed) throw failed;
+    if (!others.data.length && albumRow.data) {
+      album = albumRow.data;
+      images = imageRows.data;
+    }
+  }
+
+  // 1. The article (it points at the album, so it goes first)
+  const removed = await supabase.from("articles").delete().eq("id", article.id).select("id");
+  if (removed.error) throw removed.error;
+  if (!removed.data.length) throw new Error(NO_DELETE_RIGHTS);
+
+  // 2. Its album: the photo list, then the album itself
+  if (album) {
+    const photos = await supabase.from("gallery_images").delete().eq("album_id", album.id).select("id");
+    if (photos.error) throw photos.error;
+    const albumGone = photos.data.length || !images.length
+      ? await supabase.from("albums").delete().eq("id", album.id).select("id")
+      : { data: [] };
+    if (albumGone.error) throw albumGone.error;
+    if (!albumGone.data.length) {
+      throw new Error(`Статията е изтрита, но албумът ѝ остана в Галерията. ${NO_DELETE_RIGHTS}`);
+    }
+  }
+
+  // 3. The uploaded photo files
+  const paths = [
+    ...new Set(
+      [article.cover_image, album?.cover_url, ...images.map((img) => img.image_url)]
+        .map(newsPath)
+        .filter(Boolean)
+    ),
+  ];
+  if (paths.length) {
+    const files = await supabase.storage.from(BUCKET).remove(paths);
+    if (files.error || files.data.length < paths.length) {
+      return "Статията е изтрита, но част от снимките ѝ останаха в хранилището на Supabase (няма права за изтриване на файлове).";
+    }
+  }
+  return null;
+}
+
+const formatDate = (value) =>
+  new Date(value).toLocaleDateString("bg-BG", { year: "numeric", month: "long", day: "numeric" });
 
 const today = () => {
   const d = new Date();
@@ -189,7 +259,7 @@ function LoginForm() {
   );
 }
 
-function ImportForm() {
+function ImportForm({ onPublished }) {
   const [fbUrl, setFbUrl] = useState("");
   const [text, setText] = useState("");
   const [title, setTitle] = useState("");
@@ -319,17 +389,20 @@ function ImportForm() {
 
       // 2. More than one photo -> album, so they show in the article carousel
       setProgress("Запазване...");
+      // The cover's crop; only sent when moved, so centred covers work without
+      // the cover_position columns
+      const position = toObjectPosition(coverPosition);
+      const cropped = position !== toObjectPosition(CENTER);
+
       let albumId = null;
       if (urls.length > 1) {
-        // Only sent when moved, so centred covers work without the column
-        const position = toObjectPosition(coverPosition);
         const { data: album, error } = await supabase
           .from("albums")
           .insert({
             title: cleanTitle,
             cover_url: urls[0],
             ...(titleEn.trim() && { title_en: titleEn.trim() }),
-            ...(position !== toObjectPosition(CENTER) && { cover_position: position }),
+            ...(cropped && { cover_position: position }),
           })
           .select("id")
           .single();
@@ -353,6 +426,7 @@ function ImportForm() {
         published_at: new Date(`${date}T12:00:00`).toISOString(),
         album_id: albumId,
       };
+      if (cropped && urls.length) article.cover_position = position;
       if (fbUrl.trim()) article.facebook_url = fbUrl.trim();
       if (titleEn.trim()) article.title_en = titleEn.trim();
       if (excerptEn.trim()) article.excerpt_en = excerptEn.trim();
@@ -362,6 +436,7 @@ function ImportForm() {
       if (error) throw error;
 
       setSavedSlug(slug);
+      onPublished?.();
     } catch (err) {
       console.error("Import failed:", err);
       setError(explainError(err));
@@ -574,17 +649,19 @@ function ImportForm() {
         </ul>
       )}
 
-      {/* More than one photo makes an album: choose its Gallery crop */}
-      {photos.length > 1 && (
+      {/* Which part of the cover shows on the site; more than one photo also
+          makes an album, so the Gallery card is previewed too */}
+      {cover && (
         <div className="rounded-2xl border border-ink/10 bg-white/50 p-5">
           <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-ink-700">
-            Корица в Галерията
+            Корица
           </p>
           <CoverCropper
             src={cover.preview}
             title={title}
             position={coverPosition}
             onChange={(position) => setCrop({ src: cover.preview, position })}
+            withGallery={photos.length > 1}
           />
         </div>
       )}
@@ -603,8 +680,147 @@ function ImportForm() {
   );
 }
 
+// Published articles, newest first, each with a delete button that asks first
+function ArticleList({ version }) {
+  const [articles, setArticles] = useState(null);
+  const [photoCounts, setPhotoCounts] = useState({}); // album id -> photos
+  const [reload, setReload] = useState(0);
+  const [confirming, setConfirming] = useState(null); // article id
+  const [deleting, setDeleting] = useState(null);
+  const [message, setMessage] = useState(null); // { error, text }
+
+  useEffect(() => {
+    let ignore = false;
+    Promise.all([
+      // "*" because cover_position is optional
+      supabase.from("articles").select("*").order("published_at", { ascending: false }),
+      supabase.from("gallery_images").select("album_id"),
+    ]).then(([list, photos]) => {
+      if (ignore) return;
+      if (list.error) setMessage({ error: true, text: explainError(list.error) });
+      setArticles(list.data || []);
+      const counts = {};
+      for (const { album_id } of photos.data || []) counts[album_id] = (counts[album_id] || 0) + 1;
+      setPhotoCounts(counts);
+    });
+    return () => {
+      ignore = true;
+    };
+  }, [version, reload]);
+
+  const remove = async (article) => {
+    setDeleting(article.id);
+    setMessage(null);
+    try {
+      const warning = await deleteArticle(article);
+      setMessage({ error: Boolean(warning), text: warning || `„${article.title}“ е изтрита.` });
+    } catch (err) {
+      console.error("Delete failed:", err);
+      setMessage({ error: true, text: explainError(err) });
+    } finally {
+      setDeleting(null);
+      setConfirming(null);
+      setReload((n) => n + 1);
+    }
+  };
+
+  return (
+    <section className="space-y-5">
+      <h2 className="display text-3xl md:text-4xl">Публикувани статии</h2>
+
+      {message &&
+        (message.error ? (
+          <ErrorBox>{message.text}</ErrorBox>
+        ) : (
+          <div role="status" className="rounded-2xl border border-mint-200 bg-mint-50 p-4 font-medium text-ink">
+            {message.text}
+          </div>
+        ))}
+
+      {articles === null ? (
+        <p className="text-ink-500">Зареждане...</p>
+      ) : articles.length === 0 ? (
+        <p className="text-ink-500">Все още няма статии.</p>
+      ) : (
+        <ul className="card divide-y divide-ink/10 px-5">
+          {articles.map((article) => {
+            const photos = article.album_id ? photoCounts[article.album_id] || 0 : 0;
+            const isConfirming = confirming === article.id;
+
+            return (
+              <li key={article.id} className="flex flex-wrap items-center gap-4 py-4">
+                {article.cover_image ? (
+                  <img
+                    src={article.cover_image}
+                    alt=""
+                    loading="lazy"
+                    className="h-14 w-20 shrink-0 rounded-lg object-cover"
+                    style={coverStyle(article)}
+                  />
+                ) : (
+                  <div className="h-14 w-20 shrink-0 rounded-lg bg-ink-100" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 font-semibold leading-snug text-ink">{article.title}</p>
+                  <p className="mt-0.5 text-sm text-ink-500">
+                    {formatDate(article.published_at)}
+                    {article.album_id && ` · албум с ${photos} снимки`}
+                  </p>
+                </div>
+
+                {isConfirming ? (
+                  <div className="flex w-full flex-wrap items-center justify-end gap-3">
+                    <span className="text-sm font-medium text-red-700">
+                      {article.album_id
+                        ? "Статията и албумът ѝ ще бъдат изтрити завинаги."
+                        : "Статията ще бъде изтрита завинаги."}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => remove(article)}
+                      disabled={deleting !== null}
+                      className="rounded-full bg-red-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-red-700 disabled:opacity-60"
+                    >
+                      {deleting === article.id ? "Изтриване..." : "Да, изтрий"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirming(null)}
+                      disabled={deleting !== null}
+                      className="btn-outline px-4 py-2 text-sm"
+                    >
+                      Отказ
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-4">
+                    <Link to={`/news/${article.slug}`} className="link-arrow">
+                      Отвори
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirming(article.id);
+                        setMessage(null);
+                      }}
+                      className="text-sm font-bold uppercase tracking-[0.14em] text-red-700 transition-colors hover:text-red-800"
+                    >
+                      Изтрий
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export default function Admin() {
   const [session, setSession] = useState(undefined); // undefined = still checking
+  const [published, setPublished] = useState(0); // refreshes the article list
   // Kept out of search results
   useSeo({ title: "Админ | Импулс София", noindex: true });
 
@@ -637,7 +853,10 @@ export default function Admin() {
                 Изход
               </button>
             </div>
-            <ImportForm />
+            <ImportForm onPublished={() => setPublished((n) => n + 1)} />
+            <div className="pt-12">
+              <ArticleList version={published} />
+            </div>
           </div>
         ) : (
           <LoginForm />

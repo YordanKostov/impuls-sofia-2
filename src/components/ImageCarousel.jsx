@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 const INTERVAL_MS = 4500;
 const SWIPE_THRESHOLD = 40;
 
-// `images` is a list of URL strings or { image_url, alt } objects
+// `images` is a list of URL strings or { image_url, alt, position } objects
+// (position: optional CSS object-position, e.g. "50% 0%" = from the top)
 export default function ImageCarousel({ images = [], className = "", priority = false }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -56,6 +57,7 @@ export default function ImageCarousel({ images = [], className = "", priority = 
         {images.map((image, index) => {
           const src = typeof image === "string" ? image : image.image_url;
           const alt = typeof image === "string" ? "" : image.alt || "";
+          const position = typeof image === "string" ? undefined : image.position;
           const eager = priority && index === 0;
 
           return (
@@ -67,6 +69,7 @@ export default function ImageCarousel({ images = [], className = "", priority = 
                 fetchPriority={eager ? "high" : "auto"}
                 decoding="async"
                 className="h-full w-full select-none object-cover"
+                style={position ? { objectPosition: position } : undefined}
                 draggable="false"
               />
             </div>

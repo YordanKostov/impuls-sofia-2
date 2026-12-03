@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { localized } from "../lib/localize";
+import { coverStyle } from "../lib/coverPosition";
 import { Link } from "react-router-dom";
 import Container from "../components/Container";
 import PageHeader from "../components/PageHeader";
@@ -90,6 +91,7 @@ export default function News() {
                         loading={i < 3 ? "eager" : "lazy"}
                         decoding="async"
                         className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        style={coverStyle(a)}
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center font-display text-6xl italic text-ink-700/30">
