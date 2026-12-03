@@ -5,7 +5,7 @@ import Container from "../components/Container";
 import PageHeader from "../components/PageHeader";
 import CoverCropper from "../components/CoverCropper";
 import useSeo from "../hooks/useSeo";
-import { CENTER, coverStyle, toObjectPosition } from "../lib/coverPosition";
+import { CENTER, coverStyle, fromObjectPosition, toObjectPosition } from "../lib/coverPosition";
 
 // Internal page for the club, so it is Bulgarian only.
 // Needs supabase/admin-setup.sql to have been run once.
@@ -116,6 +116,8 @@ function explainError(error) {
 
 const NO_DELETE_RIGHTS =
   "Нямате права за изтриване. Пуснете supabase/news-cover-and-delete.sql в Supabase.";
+const NO_EDIT_RIGHTS =
+  "Нямате права за редактиране. Пуснете supabase/admin-edit.sql в Supabase.";
 
 // Storage path of a photo this page uploaded (the "news" bucket); null for
 // photos kept elsewhere (older albums), which are never deleted from here
@@ -184,10 +186,11 @@ async function deleteArticle(article) {
 const formatDate = (value) =>
   new Date(value).toLocaleDateString("bg-BG", { year: "numeric", month: "long", day: "numeric" });
 
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
+// A date as the date field's value ("2026-12-03"), in local time
+const dateInput = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const today = () => dateInput(new Date());
 
 function Field({ id, label, hint, children }) {
   return (
@@ -680,8 +683,252 @@ function ImportForm({ onPublished }) {
   );
 }
 
+// Editing a published article: texts, date, Facebook link, English version
+// and the cover (which photo, and its crop). The address (slug) stays the
+// same so existing links keep working. The Gallery album follows the
+// article's title and cover only where it matched them before, i.e. for
+// albums made together with the article; older albums are left as they are.
+function EditForm({ article, onClose }) {
+  const [form, setForm] = useState(() => ({
+    title: article.title || "",
+    date: dateInput(new Date(article.published_at)),
+    excerpt: article.excerpt || "",
+    content: article.content || "",
+    fbUrl: article.facebook_url || "",
+    titleEn: article.title_en || "",
+    excerptEn: article.excerpt_en || "",
+    contentEn: article.content_en || "",
+  }));
+  const field = (key, transform = (v) => v) => ({
+    id: `edit-${key}`,
+    value: form[key],
+    onChange: (e) => setForm((f) => ({ ...f, [key]: transform(e.target.value) })),
+  });
+
+  const [album, setAlbum] = useState(null); // with `shared` and its photo URLs
+  const [cover, setCover] = useState(article.cover_image);
+  // The crop belongs to the photo it was chosen for (see ImportForm)
+  const [crop, setCrop] = useState({
+    src: article.cover_image,
+    position: fromObjectPosition(article.cover_position),
+  });
+  const coverPosition = crop.src === cover ? crop.position : CENTER;
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    if (!article.album_id) return;
+    let ignore = false;
+    Promise.all([
+      supabase.from("albums").select("*").eq("id", article.album_id).maybeSingle(),
+      supabase
+        .from("gallery_images")
+        .select("image_url")
+        .eq("album_id", article.album_id)
+        .order("order_index", { ascending: true }),
+      supabase.from("articles").select("id").eq("album_id", article.album_id).neq("id", article.id),
+    ]).then(([albumRow, images, others]) => {
+      if (ignore) return;
+      const failed = albumRow.error || images.error || others.error;
+      if (failed) return setError(explainError(failed));
+      if (!albumRow.data) return;
+      setAlbum({
+        ...albumRow.data,
+        shared: others.data.length > 0,
+        photos: images.data.map((img) => img.image_url),
+      });
+    });
+    return () => {
+      ignore = true;
+    };
+  }, [article]);
+
+  // Photos to choose the cover from: the current cover, then the album's
+  const photos = [...new Set([article.cover_image, ...(album?.photos || [])].filter(Boolean))];
+  // Does the album's Gallery card show the same cover as the article?
+  const albumFollowsCover = album && !album.shared && album.cover_url === article.cover_image;
+
+  const onSubmit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+
+    try {
+      const title = form.title.trim();
+      const position = toObjectPosition(coverPosition);
+      const cropped = position !== toObjectPosition(CENTER);
+      const changes = {
+        title,
+        excerpt: form.excerpt.trim(),
+        content: form.content.trim(),
+        facebook_url: form.fbUrl.trim() || null,
+        title_en: form.titleEn.trim() || null,
+        excerpt_en: form.excerptEn.trim() || null,
+        content_en: form.contentEn.trim() || null,
+        cover_image: cover || null,
+        cover_position: cover && cropped ? position : null,
+      };
+      // Only a changed date is saved, so an unchanged one keeps its time
+      if (form.date !== dateInput(new Date(article.published_at))) {
+        changes.published_at = new Date(`${form.date}T12:00:00`).toISOString();
+      }
+
+      const updated = await supabase.from("articles").update(changes).eq("id", article.id).select("id");
+      if (updated.error) throw updated.error;
+      if (!updated.data.length) throw new Error(NO_EDIT_RIGHTS);
+
+      if (album && !album.shared) {
+        const albumChanges = {};
+        if (album.title === article.title) albumChanges.title = title;
+        if ((album.title_en || null) === (article.title_en || null)) albumChanges.title_en = changes.title_en;
+        if (albumFollowsCover) {
+          albumChanges.cover_url = cover;
+          albumChanges.cover_position = changes.cover_position;
+        }
+        if (Object.keys(albumChanges).length) {
+          const albumUpdated = await supabase
+            .from("albums")
+            .update(albumChanges)
+            .eq("id", album.id)
+            .select("id");
+          if (albumUpdated.error) throw albumUpdated.error;
+          if (!albumUpdated.data.length) {
+            throw new Error(`Статията е запазена, но албумът ѝ в Галерията не беше обновен. ${NO_EDIT_RIGHTS}`);
+          }
+        }
+      }
+      setSaved(true);
+    } catch (err) {
+      console.error("Edit failed:", err);
+      setError(explainError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (saved) {
+    return (
+      <div className="card space-y-5 p-6 md:p-9">
+        <p className="font-display text-3xl font-semibold text-ink">Промените са запазени.</p>
+        <div className="flex flex-wrap gap-3">
+          <Link to={`/news/${article.slug}`} className="btn-primary">
+            Отвори статията
+          </Link>
+          <button type="button" onClick={onClose} className="btn-outline">
+            Назад към списъка
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="card space-y-6 p-6 md:p-9">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 className="display text-3xl md:text-4xl">Редактиране</h2>
+        <button type="button" onClick={onClose} className="link-arrow">
+          <span aria-hidden="true">←</span> Назад към списъка
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-[1fr_auto]">
+        <Field id="edit-title" label="Заглавие" hint="Адресът на статията не се променя.">
+          <input required className="field" {...field("title")} />
+        </Field>
+        <Field id="edit-date" label="Дата">
+          <input type="date" required className="field" {...field("date")} />
+        </Field>
+      </div>
+
+      <Field id="edit-excerpt" label="Кратко резюме" hint="Показва се в списъка с новини.">
+        <textarea rows={3} className="field" {...field("excerpt")} />
+      </Field>
+
+      <Field id="edit-content" label="Текст">
+        <textarea rows={12} className="field" {...field("content", fixPaste)} />
+      </Field>
+
+      <Field id="edit-fbUrl" label="Линк към публикацията във Facebook" hint="По желание.">
+        <input
+          type="url"
+          className="field"
+          placeholder="https://www.facebook.com/ImpulsSofiq/posts/..."
+          {...field("fbUrl")}
+        />
+      </Field>
+
+      <details
+        open={Boolean(article.title_en || article.excerpt_en || article.content_en)}
+        className="rounded-2xl border border-ink/10 bg-white/50 p-5 [&[open]>summary]:mb-5"
+      >
+        <summary className="cursor-pointer text-sm font-bold uppercase tracking-[0.14em] text-ink-700">
+          Английска версия (по желание)
+        </summary>
+        <div className="space-y-5">
+          <Field id="edit-titleEn" label="Title (English)">
+            <input className="field" {...field("titleEn")} />
+          </Field>
+          <Field id="edit-excerptEn" label="Excerpt (English)">
+            <textarea rows={3} className="field" {...field("excerptEn")} />
+          </Field>
+          <Field id="edit-contentEn" label="Text (English)">
+            <textarea rows={8} className="field" {...field("contentEn", fixPaste)} />
+          </Field>
+        </div>
+      </details>
+
+      {cover && (
+        <div className="space-y-5 rounded-2xl border border-ink/10 bg-white/50 p-5">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-ink-700">Корица</p>
+
+          {photos.length > 1 && (
+            <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6">
+              {photos.map((src) => (
+                <li key={src}>
+                  <button
+                    type="button"
+                    onClick={() => setCover(src)}
+                    aria-pressed={src === cover}
+                    aria-label={src === cover ? "Текуща корица" : "Направи тази снимка корица"}
+                    className={`block w-full overflow-hidden rounded-xl transition ${
+                      src === cover ? "ring-4 ring-mint-600" : "opacity-70 hover:opacity-100"
+                    }`}
+                  >
+                    <img src={src} alt="" loading="lazy" className="aspect-square w-full object-cover" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <CoverCropper
+            src={cover}
+            title={form.title}
+            position={coverPosition}
+            onChange={(position) => setCrop({ src: cover, position })}
+            withGallery={Boolean(albumFollowsCover)}
+          />
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-4">
+        <button type="submit" disabled={saving} className="btn-primary disabled:cursor-not-allowed disabled:opacity-60">
+          {saving ? "Запазване..." : "Запази промените"}
+        </button>
+        <button type="button" onClick={onClose} disabled={saving} className="btn-outline">
+          Отказ
+        </button>
+      </div>
+
+      {error && <ErrorBox>{error}</ErrorBox>}
+    </form>
+  );
+}
+
 // Published articles, newest first, each with a delete button that asks first
-function ArticleList({ version }) {
+function ArticleList({ version, onEdit }) {
   const [articles, setArticles] = useState(null);
   const [photoCounts, setPhotoCounts] = useState({}); // album id -> photos
   const [reload, setReload] = useState(0);
@@ -799,6 +1046,13 @@ function ArticleList({ version }) {
                     </Link>
                     <button
                       type="button"
+                      onClick={() => onEdit(article)}
+                      className="text-sm font-bold uppercase tracking-[0.14em] text-ink-700 transition-colors hover:text-ink"
+                    >
+                      Редактирай
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
                         setConfirming(article.id);
                         setMessage(null);
@@ -821,6 +1075,7 @@ function ArticleList({ version }) {
 export default function Admin() {
   const [session, setSession] = useState(undefined); // undefined = still checking
   const [published, setPublished] = useState(0); // refreshes the article list
+  const [editing, setEditing] = useState(null); // article being edited
   // Kept out of search results
   useSeo({ title: "Админ | Импулс София", noindex: true });
 
@@ -853,10 +1108,23 @@ export default function Admin() {
                 Изход
               </button>
             </div>
-            <ImportForm onPublished={() => setPublished((n) => n + 1)} />
-            <div className="pt-12">
-              <ArticleList version={published} />
-            </div>
+            {editing ? (
+              <EditForm
+                key={editing.id}
+                article={editing}
+                onClose={() => {
+                  setEditing(null);
+                  setPublished((n) => n + 1);
+                }}
+              />
+            ) : (
+              <>
+                <ImportForm onPublished={() => setPublished((n) => n + 1)} />
+                <div className="pt-12">
+                  <ArticleList version={published} onEdit={setEditing} />
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <LoginForm />
