@@ -3,7 +3,9 @@ import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import Container from "../components/Container";
 import PageHeader from "../components/PageHeader";
+import CoverCropper from "../components/CoverCropper";
 import useSeo from "../hooks/useSeo";
+import { CENTER, toObjectPosition } from "../lib/coverPosition";
 
 // Internal page for the club, so it is Bulgarian only.
 // Needs supabase/admin-setup.sql to have been run once.
@@ -103,6 +105,9 @@ function explainError(error) {
   if (/facebook_url/i.test(msg)) {
     return "Липсва колоната facebook_url. Пуснете supabase/admin-setup.sql в Supabase.";
   }
+  if (/cover_position/i.test(msg)) {
+    return "Липсва колоната cover_position. Пуснете supabase/album-cover-position.sql в Supabase.";
+  }
   if (/(title|excerpt|content)_en/i.test(msg)) {
     return "Липсват колоните за английския текст. Пуснете supabase/articles-english.sql и supabase/albums-english.sql в Supabase.";
   }
@@ -194,6 +199,11 @@ function ImportForm() {
   const [excerptEn, setExcerptEn] = useState("");
   const [date, setDate] = useState(today);
   const [photos, setPhotos] = useState([]); // [{ file, preview }]
+  // Part of the cover shown in the Gallery; belongs to the photo it was set
+  // for, so choosing another cover starts centred again
+  const [crop, setCrop] = useState({ src: null, position: CENTER });
+  const cover = photos[0];
+  const coverPosition = crop.src === cover?.preview ? crop.position : CENTER;
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState(null);
@@ -279,6 +289,7 @@ function ImportForm() {
     setExcerptEn("");
     setDate(today());
     setPhotos([]);
+    setCrop({ src: null, position: CENTER });
     setPhotoError(null);
     setSavedSlug(null);
   };
@@ -310,12 +321,15 @@ function ImportForm() {
       setProgress("Запазване...");
       let albumId = null;
       if (urls.length > 1) {
+        // Only sent when moved, so centred covers work without the column
+        const position = toObjectPosition(coverPosition);
         const { data: album, error } = await supabase
           .from("albums")
           .insert({
             title: cleanTitle,
             cover_url: urls[0],
             ...(titleEn.trim() && { title_en: titleEn.trim() }),
+            ...(position !== toObjectPosition(CENTER) && { cover_position: position }),
           })
           .select("id")
           .single();
@@ -558,6 +572,21 @@ function ImportForm() {
             </li>
           ))}
         </ul>
+      )}
+
+      {/* More than one photo makes an album: choose its Gallery crop */}
+      {photos.length > 1 && (
+        <div className="rounded-2xl border border-ink/10 bg-white/50 p-5">
+          <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-ink-700">
+            Корица в Галерията
+          </p>
+          <CoverCropper
+            src={cover.preview}
+            title={title}
+            position={coverPosition}
+            onChange={(position) => setCrop({ src: cover.preview, position })}
+          />
+        </div>
       )}
 
       <div className="flex flex-wrap items-center gap-4">

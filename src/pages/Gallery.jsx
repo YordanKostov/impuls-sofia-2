@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase";
 import { localized } from "../lib/localize";
 import Container from "../components/Container";
 import PageHeader from "../components/PageHeader";
+import { coverStyle } from "../lib/coverPosition";
 import { useLanguage } from "../context/LanguageContext";
 import useSeo from "../hooks/useSeo";
 
@@ -176,6 +177,7 @@ export default function Gallery() {
                   loading={i < 3 ? "eager" : "lazy"}
                   decoding="async"
                   className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  style={coverStyle(album)}
                 />
                 <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-ink-950/85 via-ink-950/15 to-transparent p-6">
                   <h2 className="font-display text-3xl font-semibold leading-tight text-white">

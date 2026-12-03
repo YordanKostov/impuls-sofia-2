@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 const INTERVAL_MS = 6000;
 
 // Portrait photo slideshow with a soft glow taken from the current photo.
-// `slides` are { src, caption }.
+// `slides` are { src, caption, position } (position: optional object-position).
 //
 // Every photo (and its blurred glow) stays mounted once it has been reached and
 // is only revealed after it has fully loaded, so nothing half-decoded or
@@ -77,6 +77,8 @@ export default function HeroSlideshow({ slides, className = "" }) {
             className={`absolute inset-0 h-full w-full select-none object-cover object-top transition-opacity duration-[1200ms] ease-out ${
               isShown(slide, i) ? "opacity-100" : "opacity-0"
             }`}
+            // The album's chosen crop, if any (otherwise from the top)
+            style={slide.position ? { objectPosition: slide.position } : undefined}
             draggable="false"
           />
         ))}

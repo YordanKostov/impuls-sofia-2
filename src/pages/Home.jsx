@@ -5,6 +5,7 @@ import Container from "../components/Container.jsx";
 import { supabase } from "../lib/supabase";
 import { localized } from "../lib/localize";
 import { CAMPS_ALBUM_ID } from "../lib/site";
+import { coverStyle } from "../lib/coverPosition";
 import HeroSlideshow from "../components/HeroSlideshow";
 import DanceList from "../components/DanceList";
 import { useLanguage } from "../context/LanguageContext";
@@ -72,7 +73,11 @@ export default function Home() {
 
   // Album covers (captioned with the album title); studio photos if there are none
   const heroSlides = albums.length
-    ? albums.map((album) => ({ src: album.cover_url, caption: localized(album, "title", lang) }))
+    ? albums.map((album) => ({
+        src: album.cover_url,
+        caption: localized(album, "title", lang),
+        position: album.cover_position,
+      }))
     : albumsLoaded
       ? STUDIO_PHOTOS.map((src) => ({ src }))
       : [];
@@ -225,6 +230,7 @@ export default function Home() {
                     loading="lazy"
                     decoding="async"
                     className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    style={coverStyle(album)}
                   />
                   <div className="absolute inset-0 flex items-end bg-gradient-to-t from-ink-950/80 via-ink-950/10 to-transparent p-4">
                     <span className="font-display text-xl font-semibold leading-tight text-white">
